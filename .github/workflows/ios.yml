@@ -1,0 +1,24 @@
+name: iOS
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pick an available iPhone
+        run: |
+          xcodebuild -version
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(d["udid"] for runtime in sorted(devices, reverse=True) if ".iOS-" in runtime
+                     for d in devices[runtime] if d["name"].startswith("iPhone")))')
+          echo "DESTINATION=platform=iOS Simulator,id=$device" >> "$GITHUB_ENV"
+      - name: Test the package
+        run: xcodebuild test -scheme SendaTabBar -destination "$DESTINATION" -parallel-testing-enabled NO
+      - name: Exercise both examples
+        run: xcodebuild test -project Examples/Showcase.xcodeproj -scheme Showcase -destination "$DESTINATION" -parallel-testing-enabled NO
